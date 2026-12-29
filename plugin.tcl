@@ -121,17 +121,23 @@ namespace eval ::plugins::${plugin_name} {
             popup [translate "No .jpg images in this folder"]
             return
         }
-        set dest "[imported_root]/[size_dir]"
+        # Copy to a temporary folder and swap it in only when every file made it, so a
+        # failed copy, or picking the imported folder itself, never loses the current set.
+        set incoming "[imported_root].new"
+        set dest "$incoming/[size_dir]"
         borg spinner on
         set err [catch {
-            file delete -force [imported_root]
+            file delete -force $incoming
             file mkdir $dest
             foreach f $files {
                 file copy -force $f "$dest/[file rootname [file tail $f]].jpg"
             }
+            file delete -force [imported_root]
+            file rename $incoming [imported_root]
         } msg]
         borg spinner off
         if {$err} {
+            catch { file delete -force $incoming }
             msg -ERROR "DPx_Screen_Saver: import from $browse_dir failed: $msg"
             popup [translate "Could not copy images"]
             return
